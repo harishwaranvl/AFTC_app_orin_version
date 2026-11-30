@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AFTC - Air Force Tactical Command Console</title>
+<style>
+  :root {
+    --bg-void: #04070d;
+    --bg-obsidian: #080d16;
+    --bg-panel: #0d1422;
+    --bg-elevated: #121c2e;
+    --border-dim: #1b283f;
+    --border-bright: #2a3f63;
+    --hud-green: #00ff88;
+    --hud-green-dim: rgba(0, 255, 136, 0.14);
+    --hud-cyan: #00d8ff;
+    --hud-amber: #ffb800;
+    --hud-red: #ff334b;
+    --hud-red-dim: rgba(255, 51, 75, 0.18);
+    --text-main: #e6f0ff;
+    --text-muted: #7a8fa8;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-void);
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 13px;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0, 216, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 216, 255, 0.025) 1px, transparent 1px);
+    background-size: 36px 36px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  aside {
+    width: 220px;
+    background: linear-gradient(180deg, #070b14 0%, #05080f 100%);
+    border-right: 1px solid var(--border-dim);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 2;
+  }
+
+  .brand {
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border-dim);
+    background: rgba(0, 216, 255, 0.03);
+  }
+
+  .brand-emblem {
+    width: 30px;
+    height: 30px;
+    border: 1.5px solid var(--hud-amber);
+    background: rgba(255, 184, 0, 0.1);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--hud-amber);
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+
+  .brand-text { display: flex; flex-direction: column; }
+
+  .brand-title {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #fff;
+  }
+
+  .brand-sub {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1.2px;
+    color: var(--hud-amber);
+    text-transform: uppercase;
+  }
+
+  .nav-group-title {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 18px 18px 8px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+  }
+
+  .nav-item.active {
+    color: var(--hud-cyan);
+    background: linear-gradient(90deg, rgba(0, 216, 255, 0.12) 0%, transparent 100%);
+    border-left-color: var(--hud-cyan);
+    font-weight: 700;
+  }
+
+  .sys-box {
+    margin: 16px;
+    padding: 10px 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+
+  .sys-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+    color: var(--text-muted);
+  }
+
+  .sys-row span:last-child {
+    color: var(--hud-green);
+    font-weight: 700;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 14px 18px;
+    border-top: 1px solid var(--border-dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 1;
+  }
+
+  header {
+    height: 54px;
+    background: var(--bg-obsidian);
+    border-bottom: 1px solid var(--border-dim);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-beacon {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--hud-green);
+    box-shadow: 0 0 10px var(--hud-green);
+  }
+
+  .page-title {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  .classification-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border: 1px solid rgba(255, 184, 0, 0.45);
+    color: var(--hud-amber);
+    background: rgba(255, 184, 0, 0.08);
+    letter-spacing: 1px;
+  }
+
+  .top-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .chip {
+    padding: 5px 12px;
+    border-radius: 3px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    text-transform: uppercase;
+  }
+
+  .chip-live {
+    background: var(--hud-green-dim);
+    color: var(--hud-green);
+    border: 1px solid rgba(0, 255, 136, 0.35);
+  }
+
+  .chip-threat {
+    background: rgba(0, 216, 255, 0.1);
+    color: var(--hud-cyan);
+    border: 1px solid rgba(0, 216, 255, 0.35);
+  }
+
+  .chip-threat.high {
+    background: var(--hud-red-dim);
+    color: var(--hud-red);
+    border-color: var(--hud-red);
+    box-shadow: 0 0 14px rgba(255, 51, 75, 0.35);
+    animation: alertPulse 0.8s infinite alternate;
+  }
+
+  @keyframes alertPulse {
+    from { opacity: 0.72; }
+    to { opacity: 1; }
+  }
+
+  .clock-box {
+    padding: 5px 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    color: var(--text-main);
+    letter-spacing: 1px;
+  }
+
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 350px;
+    overflow: hidden;
+  }
+
+  .display-deck {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border-dim);
+    padding: 14px;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .deck-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    padding: 8px 14px;
+  }
+
+  .toolbar-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--hud-cyan);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-family: var(--mono);
+  }
+
+  .mode-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--hud-green);
+    background: var(--hud-green-dim);
+    border: 1px solid rgba(0, 255, 136, 0.35);
+    padding: 4px 12px;
+    letter-spacing: 1px;
+  }
+
+  .screen-container {
+    flex: 1;
+    min-height: 440px;
+    background: #020408;
+    border: 1px solid var(--border-bright);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.85);
+  }
+
+  .screen-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .hud-overlay {
+    position: absolute;
+    inset: 14px;
+    pointer-events: none;
+    font-family: var(--mono);
+  }
+
+  .hud-corner {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-color: var(--hud-cyan);
+    border-style: solid;
+    opacity: 0.75;
+  }
+  .hud-tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+  .hud-tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+  .hud-bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+  .hud-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+  .hud-top-bar {
+    position: absolute;
+    top: 6px;
+    left: 32px;
+    right: 32px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: rgba(0, 216, 255, 0.85);
+    letter-spacing: 1px;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  .hud-bottom-bar {
+    position: absolute;
+    bottom: 6px;
+    left: 32px;
+    right: 32px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: rgba(0, 255, 136, 0.85);
+    letter-spacing: 1px;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  .deck-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    padding: 9px 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .gimbal-status {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--text-muted);
+  }
+
+  .gimbal-status b { color: var(--text-main); }
+
+  .fps-readout {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    background: var(--bg-void);
+    border: 1px solid var(--border-bright);
+    color: var(--text-muted);
+  }
+
+  .fps-readout b {
+    color: var(--hud-cyan);
+    font-size: 13px;
+  }
+
+  .telemetry-sidebar {
+    background: var(--bg-obsidian);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    padding: 14px;
+    position: relative;
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--border-bright);
+  }
+
+  .card-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--hud-amber);
+    text-transform: uppercase;
+    letter-spacing: 1.3px;
+    margin-bottom: 12px;
+    font-family: var(--mono);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .fld { margin-bottom: 12px; }
+  .fld:last-child { margin-bottom: 0; }
+
+  .fld label {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  select {
+    width: 100%;
+    background: var(--bg-void);
+    border: 1px solid var(--border-bright);
+    color: var(--hud-cyan);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  select#class-select {
+    color: var(--hud-green);
+    border-color: rgba(0, 255, 136, 0.45);
+  }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--hud-cyan);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--border-dim);
+  }
+
+  th {
+    color: var(--text-muted);
+    font-size: 9.5px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  td.id {
+    color: var(--hud-cyan);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+  <aside>
+    <div class="brand">
+      <div class="brand-emblem">AF</div>
+      <div class="brand-text">
+        <div class="brand-title">AFTC</div>
+        <div class="brand-sub">Tactical Command</div>
+      </div>
+    </div>
+
+    <div class="nav-group-title">Mission Control</div>
+    <div class="nav-item active"><span>◈</span> EO Camera Feed</div>
+
+    <div class="nav-group-title">Subsystems</div>
+    <div class="sys-box">
+      <div class="sys-row"><span>OPTICS</span><span>ONLINE</span></div>
+      <div class="sys-row"><span>AI CORE</span><span>ACTIVE</span></div>
+      <div class="sys-row"><span>GIMBAL</span><span>LINKED</span></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div>SYS // AFTC-EDGE-V2</div>
+      <div style="color:var(--hud-cyan);margin-top:2px">JETSON ORIN NX CORE</div>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="header-left">
+        <div class="status-beacon"></div>
+        <div class="page-title">AI Tracking Model</div>
+        <div class="classification-tag">EO-TRACK // LIVE</div>
+      </div>
+      <div class="top-stats">
+        <div class="chip chip-live"><span>●</span> <span id="track-count">0 TARGETS</span></div>
+        <div class="chip chip-threat" id="posture-chip">AIRSPACE CLEAR</div>
+        <div class="clock-box" id="clock">--:--:--Z</div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="display-deck">
+        <div class="deck-toolbar">
+          <div class="toolbar-title">Payload Optics // Closed-Loop EO Sensor</div>
+          <div class="mode-badge">● CAMERA ACTIVE</div>
+        </div>
+
+        <div class="screen-container">
+          <img src="/video_feed" alt="AFTC Live Camera Tracking Feed">
+          <div class="hud-overlay">
+            <div class="hud-corner hud-tl"></div>
+            <div class="hud-corner hud-tr"></div>
+            <div class="hud-corner hud-bl"></div>
+            <div class="hud-corner hud-br"></div>
+            <div class="hud-top-bar">
+              <span>SENSOR: EO-DAY // 640x480</span>
+              <span id="hud-lock-state">SCANNING SECTOR</span>
+            </div>
+            <div class="hud-bottom-bar">
+              <span id="hud-filter-label">FILTER: ALL CLASSES</span>
+              <span>MODE: AUTO-SLEW</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="deck-controls">
+          <div class="gimbal-status">
+            <span>TRACK LOOP: <b style="color:var(--hud-green)">CLOSED-LOOP</b></span>
+            <span>PRIORITY: <b id="primary-target-label">NONE</b></span>
+          </div>
+          <div class="fps-readout">
+            <span>INFERENCE FPS:</span>
+            <b id="fps-val">--</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="telemetry-sidebar">
+        <div class="card">
+          <div class="card-title"><span>AI Model & Target Filter</span><span>[01]</span></div>
+          <div class="fld">
+            <label><span>ACTIVE WEIGHTS</span></label>
+            <select id="model-select" onchange="changeModel()"></select>
+          </div>
+          <div class="fld">
+            <label>
+              <span>DETECTABLE OBJECT FILTER</span>
+              <b id="class-count-badge" style="color:var(--hud-amber)">--</b>
+            </label>
+            <select id="class-select" onchange="changeTargetClass()"></select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Detection Thresholds</span><span>[02]</span></div>
+          <div class="fld">
+            <label>
+              <span>CONFIDENCE GATE</span>
+              <b id="conf-val" style="color:var(--hud-cyan)">0.45</b>
+            </label>
+            <input type="range" id="conf-slider" min="0.10" max="0.95" step="0.05" value="0.45" oninput="updateThresh()">
+          </div>
+        </div>
+
+        <div class="card" style="flex:1; display:flex; flex-direction:column;">
+          <div class="card-title"><span>Target Engagement Log</span><span>[03]</span></div>
+          <table>
+            <thead>
+              <tr>
+                <th>TRK</th>
+                <th>CLASS</th>
+                <th>THREAT</th>
+                <th>RNG</th>
+              </tr>
+            </thead>
+            <tbody id="track-rows">
+              <tr>
+                <td colspan="4" style="color:var(--text-muted);text-align:center;padding:18px">NO CONTACTS</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    setInterval(() => {
+      document.getElementById('clock').textContent = new Date().toISOString().slice(11, 19) + 'Z';
+    }, 1000);
+
+    function populateClassDropdown(classes, activeClass) {
+      const clsSel = document.getElementById('class-select');
+      const badge = document.getElementById('class-count-badge');
+      const hudFilter = document.getElementById('hud-filter-label');
+      clsSel.innerHTML = '';
+
+      const list = Array.isArray(classes) ? classes : [];
+      badge.textContent = `${list.length} CLASS${list.length === 1 ? '' : 'ES'}`;
+
+      // If single-class model (e.g., drone-only), show that class directly;
+      // otherwise offer ALL DETECTABLE CLASSES at top + every individual class.
+      if (list.length > 1) {
+        const allOpt = document.createElement('option');
+        allOpt.value = 'ALL';
+        allOpt.innerText = 'ALL DETECTABLE CLASSES';
+        if (!activeClass || activeClass === 'ALL') allOpt.selected = true;
+        clsSel.appendChild(allOpt);
+      }
+
+      list.forEach(clsName => {
+        const opt = document.createElement('option');
+        opt.value = clsName;
+        // Display friendly uppercase label (e.g. person -> PERSON (HUMAN))
+        const display = clsName.toLowerCase() === 'person' ? 'PERSON (HUMAN)' : clsName.toUpperCase();
+        opt.innerText = display;
+        if (activeClass && activeClass.toLowerCase() === clsName.toLowerCase()) {
+          opt.selected = true;
+        }
+        clsSel.appendChild(opt);
+      });
+
+      const currentLabel = clsSel.options[clsSel.selectedIndex]?.innerText || 'ALL CLASSES';
+      hudFilter.textContent = `FILTER: ${currentLabel}`;
+    }
+
+    async function poll() {
+      try {
+        const [tracks, telem] = await Promise.all([
+          fetch('/tracks').then(r => r.json()),
+          fetch('/api/telemetry').then(r => r.json())
+        ]);
+
+        document.getElementById('fps-val').textContent = telem.fps;
+        document.getElementById('track-count').textContent = `${tracks.length} TARGET${tracks.length === 1 ? '' : 'S'}`;
+
+        const posture = document.getElementById('posture-chip');
+        const lockState = document.getElementById('hud-lock-state');
+        const primaryLabel = document.getElementById('primary-target-label');
+
+        if (tracks.length > 0) {
+          const top = tracks.reduce((a, b) => (b.threat_score > a.threat_score ? b : a), tracks[0]);
+          primaryLabel.textContent = `#${top.track_id} ${top.object_class.toUpperCase()}`;
+          primaryLabel.style.color = 'var(--hud-amber)';
+          lockState.textContent = `LOCKED // TRK #${top.track_id}`;
+          lockState.style.color = 'var(--hud-red)';
+        } else {
+          primaryLabel.textContent = 'NONE';
+          primaryLabel.style.color = 'var(--text-main)';
+          lockState.textContent = 'SCANNING SECTOR';
+          lockState.style.color = 'rgba(0, 216, 255, 0.85)';
+        }
+
+        if (tracks.some(t => t.threat_score >= 0.6)) {
+          posture.className = 'chip chip-threat high';
+          posture.textContent = 'TARGET LOCKED';
+        } else if (tracks.length > 0) {
+          posture.className = 'chip chip-threat';
+          posture.textContent = 'TARGET TRACKED';
+        } else {
+          posture.className = 'chip chip-threat';
+          posture.textContent = 'SECTOR CLEAR';
+        }
+
+        const tb = document.getElementById('track-rows');
+        if (!tracks.length) {
+          tb.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);text-align:center;padding:18px">NO CONTACTS</td></tr>';
+        } else {
+          tb.innerHTML = tracks.map(t => `
+            <tr>
+              <td class="id">#${t.track_id}</td>
+              <td>${t.object_class.toUpperCase()}</td>
+              <td style="color:${t.threat_score >= 0.6 ? 'var(--hud-red)' : 'var(--hud-green)'};font-weight:700">${(t.threat_score * 100).toFixed(0)}%</td>
+              <td>${Math.round(t.attributes.range_m)}m</td>
+            </tr>
+          `).join('');
+        }
+      } catch (e) {}
+    }
+    setInterval(poll, 500);
+
+    async function fetchModels() {
+      try {
+        const res = await fetch('/api/models');
+        const data = await res.json();
+        const sel = document.getElementById('model-select');
+        sel.innerHTML = '';
+        data.models.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.innerText = m;
+          if (m === data.active) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        populateClassDropdown(data.classes, data.active_class);
+      } catch (e) {}
+    }
+
+    async function changeModel() {
+      const model = document.getElementById('model-select').value;
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model_name: model })
+      });
+      const data = await res.json();
+      if (data.classes) {
+        populateClassDropdown(data.classes, data.active_class);
+      }
+    }
+
+    async function changeTargetClass() {
+      const targetClass = document.getElementById('class-select').value;
+      const clsSel = document.getElementById('class-select');
+      const currentLabel = clsSel.options[clsSel.selectedIndex]?.innerText || targetClass;
+      document.getElementById('hud-filter-label').textContent = `FILTER: ${currentLabel}`;
+
+      await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_class: targetClass })
+      });
+    }
+
+    function updateThresh() {
+      const conf = parseFloat(document.getElementById('conf-slider').value);
+      document.getElementById('conf-val').textContent = conf.toFixed(2);
+      fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conf_thresh: conf })
+      });
+    }
+
+    fetchModels();
+  </script>
+</body>
+</html>
